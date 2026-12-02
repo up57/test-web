@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supabase Demo</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; }
+        input, button { padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+        .hidden { display: none; }
+        #notesList li { margin: 8px 0; padding: 8px; background: #f0f0f0; list-style: none; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <h2>Supabase Demo (No Node.js)</h2>
+
+    <!-- Auth Section -->
+    <div id="authSection">
+        <h3>Login / Sign Up</h3>
+        <input type="email" id="email" placeholder="Email">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="signUp()">Sign Up</button>
+        <button onclick="signIn()">Sign In</button>
+        <p id="authMessage"></p>
+    </div>
+
+    <!-- Main App Section (login ke baad dikhega) -->
+    <div id="appSection" class="hidden">
+        <button onclick="signOut()">Sign Out</button>
+        <h3>Add Note</h3>
+        <input type="text" id="noteTitle" placeholder="Note title">
+        <button onclick="addNote()">Add</button>
+        <ul id="notesList"></ul>
+    </div>
+
+    <!-- Supabase Library CDN se load karein -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // ⚠️ Yahan apni credentials dalein
+        const SUPABASE_URL = 'https://qvcykogsdvlcuvstafti.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_pfO7nSSopqr6fb8aYT43TA_aDysSWXq';
+
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // Auth functions
+        async function signUp() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { error } = await supabase.auth.signUp({ email, password });
+            const msg = document.getElementById('authMessage');
+            if (error) { msg.textContent = error.message; msg.className = 'error'; }
+            else { msg.textContent = 'Signup successful! Check email (if confirmation enabled) or try Sign In.'; msg.className = 'success'; }
+        }
+
+        async function signIn() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) { alert(error.message); }
+            else { checkUser(); }
+        }
+
+        async function signOut() {
+            await supabase.auth.signOut();
+            checkUser();
+        }
+
+        // Data functions
+        async function addNote() {
+            const title = document.getElementById('noteTitle').value;
+            if (!title) return;
+            const { error } = await supabase.from('notes').insert({ title });
+            if (error) alert(error.message);
+            else { document.getElementById('noteTitle').value = ''; loadNotes(); }
+        }
+
+        async function loadNotes() {
+            const { data, error } = await supabase.from('notes').select('*').order('created_at', { ascending: false });
+            const list = document.getElementById('notesList');
+            list.innerHTML = '';
+            if (error) { console.error(error); return; }
+            data.forEach(note => {
+                const li = document.createElement('li');
+                li.textContent = note.title;
+                list.appendChild(li);
+            });
+        }
+
+        // UI check
+        async function checkUser() {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                document.getElementById('authSection').classList.add('hidden');
+                document.getElementById('appSection').classList.remove('hidden');
+                loadNotes();
+            } else {
+                document.getElementById('authSection').classList.remove('hidden');
+                document.getElementById('appSection').classList.add('hidden');
+            }
+        }
+
+        // Page load par check karein
+        checkUser();
+    </script>
+</body>
+</html>
